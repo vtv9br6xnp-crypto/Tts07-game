@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Top Secret Game | Adam</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root { --primary: #00f2fe; --danger: #ff4b2b; --dark: #0a0a0a; }
+        body { margin: 0; padding: 0; font-family: 'Poppins', sans-serif; background: var(--dark); color: white; overflow: hidden; touch-action: manipulation; }
+
+        /* Auth Screen */
+        #auth-screen { position: fixed; width: 100%; height: 100%; background: var(--dark); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 100; text-align: center; }
+        .warning-ring { width: 80px; height: 80px; border: 3px solid var(--danger); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-bottom: 20px; animation: pulse 1s infinite; }
+        @keyframes pulse { 0% {box-shadow: 0 0 0 0 rgba(255, 75, 43, 0.4);} 70% {box-shadow: 0 0 0 20px rgba(255, 75, 43, 0);} 100% {box-shadow: 0 0 0 0 rgba(255, 75, 43, 0);} }
+        input { background: #111; border: 1px solid #333; color: white; padding: 15px; width: 260px; border-radius: 10px; text-align: center; font-size: 18px; margin-bottom: 15px; outline: none; }
+        .btn-play { background: var(--danger); color: white; border: none; padding: 15px 40px; border-radius: 10px; font-weight: bold; cursor: pointer; width: 260px; }
+
+        /* Game Container */
+        #game-container { display: none; width: 100vw; height: 100vh; position: relative; background: #000; cursor: pointer; }
+        #player { width: 50px; height: 50px; background: var(--primary); position: absolute; bottom: 50px; left: 50px; border-radius: 10px; box-shadow: 0 0 15px var(--primary); }
+        .obstacle { width: 40px; height: 40px; background: var(--danger); position: absolute; bottom: 50px; right: -50px; border-radius: 8px; }
+        #score { position: absolute; top: 20px; left: 20px; font-size: 24px; font-weight: bold; }
+        #floor { position: absolute; bottom: 0; width: 100%; height: 50px; background: #111; border-top: 2px solid #333; }
+        
+        /* Game Over Overlay */
+        #game-over { display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; background: rgba(0,0,0,0.9); padding: 30px; border-radius: 20px; border: 2px solid var(--danger); z-index: 50; }
+        
+        .jump-anim { animation: jump 0.5s ease-out; }
+        @keyframes jump { 0% {bottom: 50px;} 50% {bottom: 180px;} 100% {bottom: 50px;} }
+    </style>
+</head>
+<body>
+
+    <div id="auth-screen">
+        <div class="warning-ring"><i class="fas fa-gamepad" style="font-size: 30px; color: var(--danger);"></i></div>
+        <h2 style="color: var(--danger);">CONTENU ULTRA SECRET</h2>
+        <p style="font-size: 12px; color: #555; margin-bottom: 20px;">Défiez le système d'Adam Taoussi. <br>Code requis pour entrer dans l'arène.</p>
+        <input type="password" id="pin" placeholder="Entrez le code secret">
+        <button class="btn-play" onclick="initGame()">LANCER LA MISSION</button>
+    </div>
+
+    <div id="game-container" onclick="jump()">
+        <div id="score">Score: 0</div>
+        <div id="player"></div>
+        <div id="floor"></div>
+        
+        <div id="game-over">
+            <h1 style="color: var(--danger); margin: 0;">GAME OVER !</h1>
+            <p>Score Final: <span id="final-score">0</span></p>
+            <button class="btn-play" onclick="resetGame()">RÉESSAYER</button>
+        </div>
+    </div>
+
+    <script>
+        const player = document.getElementById('player');
+        const container = document.getElementById('game-container');
+        let isJumping = false;
+        let score = 0;
+        let gameActive = false;
+
+        function initGame() {
+            const input = document.getElementById('pin');
+            if (input.value === "2026") {
+                document.getElementById('auth-screen').style.display = 'none';
+                container.style.display = 'block';
+                gameActive = true;
+                startGame();
+            } else {
+                input.style.borderColor = 'red';
+                setTimeout(() => { input.style.borderColor = '#333'; input.value = ''; }, 500);
+            }
+        }
+
+        function jump() {
+            if (isJumping || !gameActive) return;
+            isJumping = true;
+            player.classList.add('jump-anim');
+            setTimeout(() => {
+                player.classList.remove('jump-anim');
+                isJumping = false;
+            }, 500);
+        }
+
+        function createObstacle() {
+            if (!gameActive) return;
+            const obstacle = document.createElement('div');
+            obstacle.classList.add('obstacle');
+            container.appendChild(obstacle);
+
+            let obstaclePos = window.innerWidth;
+            let timer = setInterval(() => {
+                if (!gameActive) {
+                    clearInterval(timer);
+                    obstacle.remove();
+                    return;
+                }
+
+                obstaclePos -= 7; // سرعة العائق
+                obstacle.style.left = obstaclePos + 'px';
+
+                // منطق الاصطدام (Collision Detection)
+                if (obstaclePos > 50 && obstaclePos < 100 && !isJumping) {
+                    gameOver();
+                    clearInterval(timer);
+                }
+
+                if (obstaclePos < -50) {
+                    score++;
+                    document.getElementById('score').innerText = "Score: " + score;
+                    clearInterval(timer);
+                    obstacle.remove();
+                }
+            }, 20);
+
+            setTimeout(createObstacle, Math.random() * 2000 + 1000); // عائق جديد كل 1-3 ثواني
+        }
+
+        function startGame() {
+            score = 0;
+            document.getElementById('score').innerText = "Score: 0";
+            createObstacle();
+        }
+
+        function gameOver() {
+            gameActive = false;
+            document.getElementById('final-score').innerText = score;
+            document.getElementById('game-over').style.display = 'block';
+        }
+
+        function resetGame() {
+            document.getElementById('game-over').style.display = 'none';
+            score = 0;
+            gameActive = true;
+            startGame();
+        }
+    </script>
+</body>
+</html>
